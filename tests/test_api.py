@@ -101,3 +101,21 @@ def test_rate_limit_headers_or_pass_through():
     for _ in range(5):
         resp = client.get("/states")
         assert resp.status_code == 200
+
+
+def test_landing_page_for_browsers():
+    r = client.get("/", headers={"Accept": "text/html"})
+    assert r.status_code == 200 and "text/html" in r.headers["content-type"]
+    assert "India Renewable Energy" in r.text
+    assert "x-response-time" in r.headers
+
+
+def test_v2_aggregation_endpoints_respond():
+    for path in ("/projects/summary", "/projects/summary?group_by=state_technology", "/potential/gap",
+                 "/resource/solar-wind/ranking?metric=wind", "/health"):
+        assert client.get(path).status_code == 200, path
+    assert client.get("/export/projects.csv").headers["content-type"].startswith("text/csv")
+    p = client.get("/states/maharash/profile").json()
+    assert p["state"] == "Maharashtra" and p["region"]
+    assert client.get("/states/atlantis/profile").status_code == 404
+    assert client.get("/emissions/top-plants").status_code in (200, 404)

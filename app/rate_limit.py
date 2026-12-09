@@ -16,7 +16,8 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 WINDOW_SECONDS = 60
-MAX_REQUESTS_PER_WINDOW = 120  # generous for legitimate research/API use
+MAX_REQUESTS_PER_WINDOW = 300  # generous for legitimate research/API use (dashboards fire bursts)
+EXEMPT = ("/", "/docs", "/redoc", "/openapi.json", "/health")
 
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
@@ -25,7 +26,12 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         self._hits: dict[str, deque] = defaultdict(deque)
 
     async def dispatch(self, request: Request, call_next):
-        client_ip = request.client.host if request.client else "unknown"
+        if request.url.path in EXEMPT:
+            return await call_next(request)
+        # Behind Render's proxy every request comes from the proxy IP, so use the real client
+        # address from X-Forwarded-For when present.
+        fwd = request.headers.get("x-forwarded-for")
+        client_ip = fwd.split(",")[0].strip() if fwd else (request.client.host if request.client else "unknown")
         now = time.monotonic()
         hits = self._hits[client_ip]
 
@@ -39,4 +45,6 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             )
 
         hits.append(now)
-        return await call_next(request)
+        resp = await call_next(request)
+        resp.headers["X-RateLimit-Remaining"] = str(MAX_REQUESTS_PER_WINDOW - len(hits))
+        return resp

@@ -105,8 +105,8 @@ footer{margin-top:28px;color:var(--ink3);font-size:12.5px;display:flex;flex-wrap
   <div class="card s6"><div class="h"><h2>CO₂ avoided by renewables</h2><span class="note">million tonnes, All-India</span></div><div class="chart" style="height:260px"><canvas id="cAvoid"></canvas></div><div class="callout" id="avoidTake"></div></div>
   <div class="card s6"><div class="h"><h2>Grid emission factor</h2><span class="note">tCO₂/MWh, CEA baseline</span></div><div class="legend"><span><i style="background:#338ced"></i>Combined margin</span><span><i style="background:#e76624"></i>Operating margin</span><span><i style="background:#00a888"></i>Build margin</span></div><div class="chart" style="height:300px"><canvas id="cEF"></canvas></div></div>
 
-  <div class="card s5"><div class="h"><h2>Thermal fleet CO₂ by fuel</h2><span class="note">million tonnes, FY 2019-20</span></div><div class="chart" style="height:300px"><canvas id="cFuel"></canvas></div></div>
-  <div class="card s7"><div class="h"><h2>Top 10 emitting power plants</h2><span class="note">million tonnes CO₂, FY 2019-20 · bar shows tCO₂/MWh</span></div><div class="tbl" style="max-height:330px"><table id="emit"><thead><tr><th>Plant</th><th>State</th><th>Fuel</th><th class="num">MW</th><th class="num">Mt CO₂</th><th>Intensity</th></tr></thead><tbody></tbody></table></div></div>
+  <div class="card s5"><div class="h"><h2>Power-sector CO₂ by fuel</h2><span class="note" id="fuelNote">million tonnes</span></div><div class="chart" style="height:300px"><canvas id="cFuel"></canvas></div></div>
+  <div class="card s7"><div class="h"><h2>Top 10 emitting power plants</h2><span class="note" id="emitNote"></span></div><div class="tbl" style="max-height:330px"><table id="emit"><thead><tr><th>Plant</th><th>State</th><th>Fuel</th><th class="num">MW</th><th class="num">Mt CO₂</th><th>Intensity</th></tr></thead><tbody></tbody></table></div></div>
 
   <div class="card s12"><div class="h"><h2>Solar &amp; wind resource by state</h2><div class="seg" id="resSeg"><button data-k="ghi" class="on">Solar GHI</button><button data-k="wind">Wind speed</button></div></div><div class="note" style="margin:-6px 0 10px"><span id="resProg" style="color:#d28e05"></span>NASA POWER satellite reanalysis, daily averages since 2010. GHI in kWh/m²/day, wind at 10 m in m/s.</div><div class="chart" style="height:320px"><canvas id="cRes"></canvas></div></div>
 
@@ -119,7 +119,7 @@ footer{margin-top:28px;color:var(--ink3);font-size:12.5px;display:flex;flex-wrap
 </div>
 
 <script>
-const API='https://renewable-energy-india-api.onrender.com';
+const API=(new URLSearchParams(location.search).get('api'))||'https://renewable-energy-india-api.onrender.com';
 const TECH=['Solar','Wind','Small Hydro','Biopower'];
 const TCOL={'Solar':'#d28e05','Wind':'#338ced','Small Hydro':'#00a888','Biopower':'#e76624'};
 const SRC=['WIND','BIOMASS','SMALL_HYDEL','SOLAR','BAGASSE','OTHERS'];
@@ -134,7 +134,7 @@ const fmt=(n,d=0)=>n==null||isNaN(n)?'—':Number(n).toLocaleString('en-IN',{max
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const norm=s=>String(s||'').toLowerCase().replace(/&/g,'and').replace(/[^a-z]/g,'');
 const sum=(a,f)=>a.reduce((s,x)=>s+(+f(x)||0),0);
-let STATES=[],POT=[],PROJ=[],CAP=[],EF=[],AVOID=[],UNITS=[],RES={},charts={},view=[],sortK='capacity_mw',sortD=-1,resK='ghi',capOff=new Set();
+let STATES=[],POT=[],PROJ=[],CAP=[],EF=[],AVOID=[],FUEL=null,TOPP=null,RES={},charts={},view=[],sortK='capacity_mw',sortD=-1,resK='ghi',capOff=new Set();
 let done=0,total=1;
 const tick=()=>{done++;progb.style.width=Math.min(100,done/total*100)+'%'};
 
@@ -153,8 +153,8 @@ async function init(){
     STATES=await get('/states');   // wakes the server first
     total=1+4+10+3+2;
     loadmsg.textContent='Loading 18,000+ projects and emissions data…';
-    [POT,EF,AVOID,PROJ,CAP,UNITS]=await Promise.all([get('/potential'),get('/emissions/grid-factor'),get('/emissions/avoided'),
-      pages('/projects',2000,10),pages('/capacity',2000,3),pages('/emissions/units?database_version='+encodeURIComponent('database_2019_20::2019-20'),1000,2)]);
+    [POT,EF,AVOID,PROJ,CAP,FUEL,TOPP]=await Promise.all([get('/potential'),get('/emissions/grid-factor'),get('/emissions/avoided'),
+      pages('/projects',2000,10),pages('/capacity',2000,3),get('/emissions/by-fuel'),get('/emissions/top-plants?limit=10')]);
     get('/stats/summary').catch(()=>{});
   }catch(e){apidot.className='dot err';apitxt.textContent='API offline';loadmsg.innerHTML='Could not reach the API. <a href="" onclick="location.reload()">Try again</a>';return}
   const sidx=new Map(STATES.map(s=>[norm(s.name),s]));
@@ -265,16 +265,14 @@ function renderStatic(){
   draw('cEF',{type:'line',data:{labels:ef.map(e=>e.financial_year),datasets:[L('combined','#338ced'),L('operating','#e76624'),L('build','#00a888')]},
     options:opts({vt:v=>fmt(v,2)},{label:c=>`${c.dataset.label}: ${fmt(c.raw,3)} tCO₂/MWh`})});
 
-  const th=UNITS.filter(u=>u.co2_tons_total>0);
-  const fuel={};th.forEach(u=>{const f=u.fuel1||u.plant_type;fuel[f]=(fuel[f]||0)+u.co2_tons_total});
   const FL={COAL:'Coal',LIGN:'Lignite',GAS:'Gas',DISL:'Diesel',OIL:'Oil',NAPT:'Naphtha'};
-  const fr=Object.entries(fuel).sort((a,b)=>b[1]-a[1]);
-  draw('cFuel',{type:'bar',data:{labels:fr.map(f=>FL[f[0]]||f[0]),datasets:[{data:fr.map(f=>f[1]/1e6),backgroundColor:'#e76624',borderRadius:4,borderSkipped:'start',maxBarThickness:26}]},
-    options:{...opts({horizontal:true,vt:v=>fmt(v)},{label:c=>`${fmt(c.raw,1)} Mt CO₂ · ${fmt(c.raw/sum(fr,f=>f[1]/1e6)*100,1)}% of thermal`}),scales:LOGX(v=>fmt(v)+' Mt')}});
-  const plants={};th.forEach(u=>{const k=u.plant_name+'|'+u.state;if(!plants[k])plants[k]={n:u.plant_name,s:u.state,f:u.fuel1,mw:0,co2:0,gen:0};const p=plants[k];p.mw+=u.capacity_mw||0;p.co2+=u.co2_tons_total;p.gen+=u.net_generation_mu||0});
-  const tp=Object.values(plants).sort((a,b)=>b.co2-a.co2).slice(0,10);
-  const tc=s=>s.toLowerCase().replace(/\b\w/g,m=>m.toUpperCase());
-  document.querySelector('#emit tbody').innerHTML=tp.map(p=>{const ei=p.gen?p.co2/(p.gen*1000):0;return `<tr><td><b>${esc(tc(p.n))}</b></td><td>${esc(tc(p.s))}</td><td>${esc(FL[p.f]||p.f)}</td><td class="num">${fmt(p.mw)}</td><td class="num">${fmt(p.co2/1e6,1)}</td>
+  const fr=FUEL.fuels.filter(f=>f.co2_mt>0);
+  fuelNote.textContent='million tonnes, FY '+FUEL.financial_year+' · total '+fmt(FUEL.total_co2_mt)+' Mt';
+  emitNote.textContent='FY '+TOPP.financial_year+' · bar shows tCO₂/MWh';
+  draw('cFuel',{type:'bar',data:{labels:fr.map(f=>FL[f.fuel]||f.fuel),datasets:[{data:fr.map(f=>f.co2_mt),backgroundColor:'#e76624',borderRadius:4,borderSkipped:'start',maxBarThickness:26}]},
+    options:{...opts({horizontal:true},{label:c=>`${fmt(c.raw,1)} Mt CO₂ · ${fmt(fr[c.dataIndex].co2_share*100,1)}% of power CO₂ · ${fmt(fr[c.dataIndex].intensity_t_per_mwh,2)} t/MWh`}),scales:LOGX(v=>fmt(v)+' Mt')}});
+  const tc=s=>String(s||'').toLowerCase().replace(/\b\w/g,m=>m.toUpperCase());
+  document.querySelector('#emit tbody').innerHTML=TOPP.plants.map(p=>{const ei=p.intensity_t_per_mwh||0;return `<tr><td><b>${esc(tc(p.plant_name))}</b></td><td>${esc(tc(p.state))}</td><td>${esc(FL[p.fuel]||p.fuel)}</td><td class="num">${fmt(p.capacity_mw)}</td><td class="num">${fmt(p.co2_mt,1)}</td>
     <td><div style="display:flex;gap:8px;align-items:center"><div class="bar" style="flex:1"><b style="width:${Math.min(100,ei/1.3*100)}%;background:#e76624"></b></div><span class="muted" style="font-size:12px">${fmt(ei,2)}</span></div></td></tr>`}).join('');
   document.querySelectorAll('#proj th[data-k]').forEach(t=>t.onclick=()=>{const k=t.dataset.k;sortD=sortK===k?-sortD:-1;sortK=k;table()});
   resSeg.querySelectorAll('button').forEach(b=>b.onclick=()=>{resK=b.dataset.k;resSeg.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));drawRes()});
@@ -288,7 +286,9 @@ function table(){
 }
 
 async function loadResource(){
-  const list=STATES.map(s=>s.name);resProg.textContent='Loading states… ';
+  resProg.textContent='Loading… ';
+  try{const r=await fetch(API+'/resource/solar-wind/ranking');if(r.ok){const j=await r.json();j.states.forEach(x=>RES[x.state]={avg_ghi_kwh_m2_day:x.avg_ghi_kwh_m2_day,avg_wind_speed_10m_ms:x.avg_wind_speed_10m_ms,avg_temperature_c:x.avg_temperature_c,days_averaged:x.days});resProg.textContent='';drawRes();return}}catch(e){}
+  const list=STATES.map(s=>s.name);
   for(let i=0;i<list.length;i+=6){
     await Promise.all(list.slice(i,i+6).map(async n=>{try{const r=await fetch(API+'/resource/solar-wind/average?state='+encodeURIComponent(n));if(r.ok){const j=await r.json();if(j.days_averaged)RES[n]=j}}catch(e){}}));
     drawRes();resProg.textContent=Math.min(i+6,list.length)<list.length?`Loading states ${Object.keys(RES).length}/${list.length}… `:'';
