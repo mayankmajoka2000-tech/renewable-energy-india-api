@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>India Renewable Energy Dashboard</title>
+<meta name="description" content="Live dashboard of India's renewable energy projects, state-wise potential, grid emissions, CO2 avoided and solar/wind resource.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#0b0d11;--surface:#15181e;--surface2:#1c2028;--line:#292e38;--grid:#242932;
+  --ink:#eef1f5;--ink2:#a9b1bd;--ink3:#727b88;
+  --accent:#d28e05;--accent2:#338ced;--good:#0aac23;--warn:#d28e05;--bad:#eb6263;--r:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;font-size:14px;line-height:1.5}
+a{color:var(--accent2);text-decoration:none}a:hover{text-decoration:underline}
+.wrap{max-width:1320px;margin:0 auto;padding:24px 20px 60px}
+header{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between;margin-bottom:22px}
+.brand{display:flex;gap:14px;align-items:center}
+.logo{width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#d28e05,#e76624);display:grid;place-items:center;font-size:22px}
+h1{font-family:'Space Grotesk',Inter,sans-serif;font-size:26px;margin:0;letter-spacing:-.02em}
+.sub{color:var(--ink2);margin-top:2px}
+.status{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);padding:7px 12px;border-radius:999px;color:var(--ink2);font-size:13px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--warn);box-shadow:0 0 0 3px rgba(210,142,5,.18)}
+.dot.ok{background:var(--good);box-shadow:0 0 0 3px rgba(10,172,35,.18)}.dot.err{background:var(--bad)}
+.btn{background:var(--surface2);border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:10px;cursor:pointer;font:inherit;font-size:13px}
+.btn:hover{border-color:var(--accent)}
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:rgba(21,24,30,.92);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;margin-bottom:18px;position:sticky;top:8px;z-index:5;backdrop-filter:blur(8px)}
+.filters label{color:var(--ink3);font-size:12px;text-transform:uppercase;letter-spacing:.06em;margin-right:-4px}
+select,input[type=search]{background:var(--surface2);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:7px 10px;font:inherit;font-size:13px}
+input[type=search]{min-width:200px;flex:1}
+.seg{display:inline-flex;background:var(--surface2);border:1px solid var(--line);border-radius:9px;padding:2px}
+.seg button{background:none;border:0;color:var(--ink2);padding:5px 10px;border-radius:7px;cursor:pointer;font:inherit;font-size:12.5px}
+.seg button.on{background:var(--line);color:var(--ink)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:18px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;position:relative;overflow:hidden}
+.kpi::after{content:"";position:absolute;inset:auto -30px -40px auto;width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,rgba(210,142,5,.12),transparent 70%)}
+.kpi .k{color:var(--ink3);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.kpi .v{font-family:'Space Grotesk';font-size:30px;font-weight:700;margin-top:6px;letter-spacing:-.02em}
+.kpi .n{color:var(--ink2);font-size:12.5px;margin-top:2px}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;min-width:0}
+.card h2{font-size:15px;margin:0;font-weight:600}
+.card .h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.note{color:var(--ink3);font-size:12px}
+.s4{grid-column:span 4}.s5{grid-column:span 5}.s6{grid-column:span 6}.s7{grid-column:span 7}.s8{grid-column:span 8}.s12{grid-column:span 12}
+@media(max-width:980px){.s4,.s5,.s6,.s7,.s8{grid-column:span 12}}
+.chart{position:relative;height:300px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;margin:-4px 0 10px;color:var(--ink2);font-size:12.5px}
+.legend span{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.legend span.off{opacity:.35}
+.legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{color:var(--ink3);font-weight:500;text-align:left;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;padding:9px 10px;border-bottom:1px solid var(--line);cursor:pointer;white-space:nowrap;user-select:none;position:sticky;top:0;background:var(--surface)}
+th.num,td.num{text-align:right;font-variant-numeric:tabular-nums}
+td{padding:9px 10px;border-bottom:1px solid var(--grid);vertical-align:top}
+tbody tr:hover{background:var(--surface2)}
+.tbl{overflow:auto;max-height:520px}
+.tag{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.tag i{width:9px;height:9px;border-radius:3px;display:inline-block}
+.ok{color:#5fd06f}.muted{color:var(--ink3)}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;min-width:60px}
+.bar b{display:block;height:100%;border-radius:3px}
+.loader{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:100;color:var(--ink2);text-align:center;padding:20px}
+.spin{width:42px;height:42px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:s 1s linear infinite}
+.prog{width:260px;height:6px;border-radius:3px;background:var(--line);overflow:hidden}.prog b{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+@keyframes s{to{transform:rotate(360deg)}}
+footer{margin-top:28px;color:var(--ink3);font-size:12.5px;display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:space-between}
+.empty{color:var(--ink3);padding:30px;text-align:center}
+.callout{background:linear-gradient(135deg,rgba(210,142,5,.12),rgba(231,102,36,.06));border:1px solid rgba(210,142,5,.35);border-radius:12px;padding:12px 14px;font-size:13px;margin-top:12px}
+</style>
+</head>
+<body>
+<div class="loader" id="loader"><div class="spin"></div><div><b style="color:var(--ink)">Loading live data…</b><br><span id="loadmsg">Connecting to the India Renewable Energy API. If it has been idle, the free server takes 30–60 seconds to wake up.</span></div><div class="prog"><b id="progb"></b></div></div>
+
+<div class="wrap">
+<header>
+  <div class="brand"><div class="logo">☀</div><div><h1>India Renewable Energy Dashboard</h1><div class="sub">RE projects, state potential, grid emissions, CO₂ avoided and solar/wind resource</div></div></div>
+  <div class="status"><span class="pill"><span class="dot" id="apidot"></span><span id="apitxt">Connecting…</span></span><button class="btn" id="csv">⬇ Download CSV</button><a class="btn" href="https://renewable-energy-india-api.onrender.com/docs" target="_blank" rel="noopener">API docs ↗</a></div>
+</header>
+
+<div class="filters">
+  <label>Region</label><select id="fReg"><option value="">All India</option></select>
+  <label>State</label><select id="fState"><option value="">All states</option></select>
+  <label>Technology</label><select id="fTech"><option value="">All</option></select>
+  <input type="search" id="fQ" placeholder="Search plant, developer, district…">
+  <button class="btn" id="reset">Reset</button>
+</div>
+
+<div class="kpis" id="kpis"></div>
+
+<div class="grid">
+  <div class="card s7"><div class="h"><h2>Where the projects are</h2><span class="note">bubble = installed MW per state · click a bubble to filter</span></div><div class="chart" style="height:440px"><canvas id="cMap"></canvas></div></div>
+  <div class="card s5"><div class="h"><h2>Top states by installed RE</h2><span class="note">MW, by technology</span></div><div class="legend" id="lgTech"></div><div class="chart" style="height:400px"><canvas id="cStates"></canvas></div></div>
+
+  <div class="card s6"><div class="h"><h2>Potential vs installed</h2><span class="note">GW · MNRE potential vs CEA plant-wise projects</span></div><div class="legend"><span><i style="background:#338ced"></i>Potential (solar + wind + small hydro + bio)</span><span><i style="background:#d28e05"></i>Installed projects</span></div><div class="chart" style="height:340px"><canvas id="cPot"></canvas></div></div>
+  <div class="card s6"><div class="h"><h2>Untapped potential by technology</h2><span class="note" id="potNote">GW</span></div><div class="chart" style="height:370px"><canvas id="cPotTech"></canvas></div></div>
+
+  <div class="card s12"><div class="h"><h2>Monthly RE series by source</h2><div style="display:flex;gap:10px;align-items:center"><span class="note" id="capNote">CEA state-wise series, MW as reported</span></div></div><div class="legend" id="lgCap"></div><div class="chart"><canvas id="cCap"></canvas></div></div>
+
+  <div class="card s6"><div class="h"><h2>CO₂ avoided by renewables</h2><span class="note">million tonnes, All-India</span></div><div class="chart" style="height:260px"><canvas id="cAvoid"></canvas></div><div class="callout" id="avoidTake"></div></div>
+  <div class="card s6"><div class="h"><h2>Grid emission factor</h2><span class="note">tCO₂/MWh, CEA baseline</span></div><div class="legend"><span><i style="background:#338ced"></i>Combined margin</span><span><i style="background:#e76624"></i>Operating margin</span><span><i style="background:#00a888"></i>Build margin</span></div><div class="chart" style="height:300px"><canvas id="cEF"></canvas></div></div>
+
+  <div class="card s5"><div class="h"><h2>Thermal fleet CO₂ by fuel</h2><span class="note">million tonnes, FY 2019-20</span></div><div class="chart" style="height:300px"><canvas id="cFuel"></canvas></div></div>
+  <div class="card s7"><div class="h"><h2>Top 10 emitting power plants</h2><span class="note">million tonnes CO₂, FY 2019-20 · bar shows tCO₂/MWh</span></div><div class="tbl" style="max-height:330px"><table id="emit"><thead><tr><th>Plant</th><th>State</th><th>Fuel</th><th class="num">MW</th><th class="num">Mt CO₂</th><th>Intensity</th></tr></thead><tbody></tbody></table></div></div>
+
+  <div class="card s12"><div class="h"><h2>Solar &amp; wind resource by state</h2><div class="seg" id="resSeg"><button data-k="ghi" class="on">Solar GHI</button><button data-k="wind">Wind speed</button></div></div><div class="note" style="margin:-6px 0 10px"><span id="resProg" style="color:#d28e05"></span>NASA POWER satellite reanalysis, daily averages since 2010. GHI in kWh/m²/day, wind at 10 m in m/s.</div><div class="chart" style="height:320px"><canvas id="cRes"></canvas></div></div>
+
+  <div class="card s12"><div class="h"><h2>Renewable projects</h2><span class="note" id="pcount"></span></div><div class="tbl"><table id="proj"><thead><tr>
+    <th data-k="plant_name">Plant</th><th data-k="technology_group">Technology</th><th data-k="state">State</th><th data-k="location_district">District</th><th data-k="capacity_mw" class="num">MW</th><th data-k="commissioning_date_raw">Commissioned</th><th data-k="state_tech_verified">Verified</th>
+  </tr></thead><tbody></tbody></table></div></div>
+</div>
+
+<footer><span>Data: <a href="https://renewable-energy-india-api.onrender.com" target="_blank" rel="noopener">India Renewable Energy API</a> · CEA plant-wise RE capacity, CEA CO₂ Baseline Database, MNRE RE Statistics 2024-25, NASA POWER</span><span>Built by Mayank Majoka · <a href="https://github.com/mayankmajoka2000-tech/renewable-energy-india-api" target="_blank" rel="noopener">GitHub</a></span></footer>
+</div>
+
+<script>
+const API='https://renewable-energy-india-api.onrender.com';
+const TECH=['Solar','Wind','Small Hydro','Biopower'];
+const TCOL={'Solar':'#d28e05','Wind':'#338ced','Small Hydro':'#00a888','Biopower':'#e76624'};
+const SRC=['WIND','BIOMASS','SMALL_HYDEL','SOLAR','BAGASSE','OTHERS'];
+const SCOL={SOLAR:'#d28e05',WIND:'#338ced',SMALL_HYDEL:'#00a888',BIOMASS:'#e76624',BAGASSE:'#e24d8b',OTHERS:'#0aac23'};
+const SLAB={SOLAR:'Solar',WIND:'Wind',SMALL_HYDEL:'Small hydro',BIOMASS:'Biomass',BAGASSE:'Bagasse',OTHERS:'Others'};
+const REGN={NR:'Northern',WR:'Western',SR:'Southern',ER:'Eastern',NER:'North-Eastern'};
+const POTMAP={'Solar (Ground Mounted)':'Solar','Wind':'Wind','Small Hydro':'Small Hydro','Biomass':'Biopower','Bagasse Cogeneration':'Biopower'};
+const GRID='#242932',SURF='#15181e';
+Chart.defaults.color='#a9b1bd';Chart.defaults.font.family='Inter';Chart.defaults.font.size=12;Chart.defaults.borderColor=GRID;
+const tipCfg={backgroundColor:'#0b0d10',borderColor:'#292e38',borderWidth:1,padding:10,cornerRadius:8,titleColor:'#eef1f5',bodyColor:'#a9b1bd',boxPadding:4};
+const fmt=(n,d=0)=>n==null||isNaN(n)?'—':Number(n).toLocaleString('en-IN',{maximumFractionDigits:d,minimumFractionDigits:d});
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const norm=s=>String(s||'').toLowerCase().replace(/&/g,'and').replace(/[^a-z]/g,'');
+const sum=(a,f)=>a.reduce((s,x)=>s+(+f(x)||0),0);
+let STATES=[],POT=[],PROJ=[],CAP=[],EF=[],AVOID=[],UNITS=[],RES={},charts={},view=[],sortK='capacity_mw',sortD=-1,resK='ghi',capOff=new Set();
+let done=0,total=1;
+const tick=()=>{done++;progb.style.width=Math.min(100,done/total*100)+'%'};
+
+async function get(path,tries=5){
+  for(let i=0;i<tries;i++){
+    try{const r=await fetch(API+path);if(r.ok){const j=await r.json();tick();return j;}}catch(e){}
+    loadmsg.textContent='Server is waking up… retrying ('+(i+1)+'/'+tries+')';
+    await new Promise(r=>setTimeout(r,8000));
+  }
+  throw new Error('API unreachable: '+path);
+}
+async function pages(path,lim,n){return (await Promise.all([...Array(n)].map((_,i)=>get(`${path}${path.includes('?')?'&':'?'}limit=${lim}&offset=${i*lim}`)))).flat()}
+
+async function init(){
+  try{
+    STATES=await get('/states');   // wakes the server first
+    total=1+4+10+3+2;
+    loadmsg.textContent='Loading 18,000+ projects and emissions data…';
+    [POT,EF,AVOID,PROJ,CAP,UNITS]=await Promise.all([get('/potential'),get('/emissions/grid-factor'),get('/emissions/avoided'),
+      pages('/projects',2000,10),pages('/capacity',2000,3),pages('/emissions/units?database_version='+encodeURIComponent('database_2019_20::2019-20'),1000,2)]);
+    get('/stats/summary').catch(()=>{});
+  }catch(e){apidot.className='dot err';apitxt.textContent='API offline';loadmsg.innerHTML='Could not reach the API. <a href="" onclick="location.reload()">Try again</a>';return}
+  const sidx=new Map(STATES.map(s=>[norm(s.name),s]));
+  const fix=n=>{const k=norm(n);if(sidx.has(k))return sidx.get(k).name;if(k.includes('jammu'))return 'Jammu and Kashmir';if(k.includes('andaman'))return 'Andaman and Nicobar Islands';return n};
+  PROJ.forEach(p=>{p.state=fix(p.state);p.region=sidx.get(norm(p.state))?.region||''});
+  POT.forEach(p=>{p.state=fix(p.state);p.region=sidx.get(norm(p.state))?.region||''});
+  CAP.forEach(c=>{c.state=fix(c.state)});
+  apidot.className='dot ok';apitxt.textContent='Live · '+fmt(PROJ.length)+' projects · '+STATES.length+' states';
+  fillFilters();renderStatic();render();loader.style.display='none';
+  loadResource();
+}
+
+function fillFilters(){
+  const add=(id,vals,lab=v=>v)=>{const s=document.getElementById(id);vals.forEach(v=>s.insertAdjacentHTML('beforeend',`<option value="${esc(v)}">${esc(lab(v))}</option>`))};
+  add('fReg',Object.keys(REGN),k=>REGN[k]+' region');
+  add('fState',[...new Set(PROJ.map(p=>p.state))].filter(Boolean).sort());
+  add('fTech',TECH);
+  fReg.onchange=()=>{fState.value='';render()};fState.onchange=render;fTech.onchange=render;fQ.oninput=()=>{clearTimeout(fQ.t);fQ.t=setTimeout(render,200)};
+  reset.onclick=()=>{fReg.value=fState.value=fTech.value=fQ.value='';render()};
+}
+function inScope(r){return (!fReg.value||r.region===fReg.value)&&(!fState.value||r.state===fState.value)}
+function filtered(){
+  const q=fQ.value.trim().toLowerCase();
+  return PROJ.filter(p=>inScope(p)&&(!fTech.value||p.technology_group===fTech.value)&&(!q||[p.plant_name,p.developer,p.location_district,p.state].join(' ').toLowerCase().includes(q)));
+}
+const LOGX=f=>({x:{type:'logarithmic',grid:{color:GRID,drawTicks:false},border:{display:false},ticks:{maxRotation:0,padding:8,callback:v=>[0.01,0.1,1,10,100,1000,10000].includes(v)?(v<1?f(v).replace(/^0/,String(v)):f(v)):''}},y:{grid:{display:false},border:{color:'#3a404b'},ticks:{autoSkip:false}}});
+function draw(id,cfg){if(charts[id])charts[id].destroy();charts[id]=new Chart(document.getElementById(id),cfg)}
+function axes({stacked=false,horizontal=false,vt=v=>fmt(v)}={}){
+  const val={stacked,grid:{color:GRID,drawTicks:false},border:{display:false},ticks:{callback:vt,padding:8,maxRotation:0,autoSkipPadding:14}};
+  const cat={stacked,grid:{display:false},border:{color:'#3a404b'},ticks:{padding:6,maxRotation:0,autoSkipPadding:10}};
+  return horizontal?{x:val,y:cat}:{x:cat,y:val};
+}
+const opts=(o,tip,extra={})=>({responsive:true,maintainAspectRatio:false,indexAxis:o.horizontal?'y':'x',interaction:{mode:'index',intersect:false,axis:o.horizontal?'y':'x'},
+  plugins:{legend:{display:false},tooltip:{...tipCfg,callbacks:tip}},scales:axes(o),...extra});
+
+function render(){
+  view=filtered();
+  const mw=sum(view,p=>p.capacity_mw);
+  const potScope=POT.filter(inScope).filter(p=>!fTech.value||POTMAP[p.technology]===fTech.value);
+  const potGW=sum(potScope.filter(p=>POTMAP[p.technology]),p=>p.potential_mw)/1000;
+  const big=view.reduce((a,b)=>(b.capacity_mw||0)>(a?.capacity_mw||0)?b:a,null);
+  const lastAv=AVOID.slice().sort((a,b)=>a.financial_year.localeCompare(b.financial_year)).pop();
+  document.getElementById('kpis').innerHTML=[
+    ['Installed RE projects',fmt(mw/1000,1)+' GW',fmt(view.length)+' plants in scope'],
+    ['RE potential',fmt(potGW,0)+' GW','solar, wind, small hydro, bio (MNRE)'],
+    ['Tapped so far',potGW?fmt(mw/10/potGW,1)+'%':'—','installed ÷ potential'],
+    ['Largest plant',big?fmt(big.capacity_mw)+' MW':'—',big?esc(big.plant_name)+' · '+esc(big.state):''],
+    ['CO₂ avoided',lastAv?fmt(lastAv.co2_avoided_tons/1e6,0)+' Mt':'—',lastAv?'All-India, FY '+lastAv.financial_year:''],
+  ].map(([k,v,n])=>`<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div><div class="n">${n}</div></div>`).join('');
+
+  // state aggregation
+  const byState=new Map();
+  view.forEach(p=>{if(!byState.has(p.state))byState.set(p.state,{state:p.state,total:0,n:0,t:{}});const s=byState.get(p.state);s.total+=p.capacity_mw||0;s.n++;s.t[p.technology_group]=(s.t[p.technology_group]||0)+(p.capacity_mw||0)});
+  const st=[...byState.values()].sort((a,b)=>b.total-a.total);
+  const techs=TECH.filter(t=>view.some(p=>p.technology_group===t));
+  lgTech.innerHTML=techs.map(t=>`<span><i style="background:${TCOL[t]}"></i>${t}</span>`).join('');
+  const top=st.slice(0,12);
+  draw('cStates',{type:'bar',data:{labels:top.map(s=>s.state),datasets:techs.map(t=>({label:t,data:top.map(s=>(s.t[t]||0)),backgroundColor:TCOL[t],borderColor:SURF,borderWidth:{right:2},borderSkipped:'start',maxBarThickness:22}))},
+    options:opts({stacked:true,horizontal:true},{label:c=>`${c.dataset.label}: ${fmt(c.raw)} MW`,footer:it=>'Total: '+fmt(sum(it,x=>x.raw))+' MW'},
+      {onClick:(e,el)=>{if(el.length){fState.value=top[el[0].index].state;render()}},onHover:(e,el)=>e.native.target.style.cursor=el.length?'pointer':'default'})});
+
+  // map (lon/lat bubble)
+  const pts=STATES.map(s=>({s,v:byState.get(s.name)?.total||0})).filter(x=>x.s.longitude);
+  const maxV=Math.max(1,...pts.map(p=>p.v));
+  draw('cMap',{type:'bubble',data:{datasets:[{data:pts.map(p=>({x:p.s.longitude,y:p.s.latitude,r:p.v?4+Math.sqrt(p.v/maxV)*30:2.5,v:p.v,name:p.s.name})),
+      backgroundColor:pts.map(p=>p.v?'rgba(210,142,5,.55)':'rgba(114,123,136,.5)'),borderColor:pts.map(p=>p.s.name===fState.value?'#eef1f5':'#d28e05'),borderWidth:pts.map(p=>p.s.name===fState.value?2.5:1)}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{...tipCfg,displayColors:false,callbacks:{title:it=>it[0].raw.name,label:c=>fmt(c.raw.v)+' MW installed · '+fmt(byState.get(c.raw.name)?.n||0)+' plants'}}},
+      scales:{x:{min:67,max:98,grid:{color:GRID},border:{display:false},ticks:{callback:v=>v+'°E',maxRotation:0}},y:{min:6,max:37,grid:{color:GRID},border:{display:false},ticks:{callback:v=>v+'°N'}}},
+      onClick:(e,el)=>{if(el.length){const n=pts[el[0].index].s.name;fState.value=fState.value===n?'':n;render()}},onHover:(e,el)=>e.native.target.style.cursor=el.length?'pointer':'default',
+      layout:{padding:10}},
+    plugins:[{id:'lbl',afterDatasetsDraw(c){const ctx=c.ctx;ctx.save();ctx.font='11px Inter';ctx.fillStyle='#a9b1bd';ctx.textAlign='center';
+      const box=[];pts.map((p,i)=>({p,el:c.getDatasetMeta(0).data[i]})).sort((a,b)=>b.p.v-a.p.v).forEach(({p,el})=>{if(p.v<maxV*0.08)return;const t=p.s.name.replace(' Pradesh',' P.'),w=ctx.measureText(t).width,x=el.x,y=el.y-el.options.radius-4;const b=[x-w/2,y-11,x+w/2,y+2];if(box.some(o=>b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1]))return;box.push(b);ctx.fillText(t,x,y)});ctx.restore()}}]});
+
+  // potential vs installed by state
+  const potBy=new Map();potScope.filter(p=>POTMAP[p.technology]).forEach(p=>potBy.set(p.state,(potBy.get(p.state)||0)+p.potential_mw));
+  const pv=[...potBy.entries()].map(([s,v])=>({s,p:v/1000,i:(byState.get(s)?.total||0)/1000})).sort((a,b)=>b.p-a.p).slice(0,12);
+  draw('cPot',{type:'bar',data:{labels:pv.map(x=>x.s),datasets:[{label:'Potential',data:pv.map(x=>x.p),backgroundColor:'#338ced',borderRadius:4,borderSkipped:'start',maxBarThickness:12},{label:'Installed projects',data:pv.map(x=>x.i||null),backgroundColor:'#d28e05',borderRadius:4,borderSkipped:'start',maxBarThickness:12}]},
+    options:{...opts({horizontal:true},{label:c=>`${c.dataset.label}: ${fmt(c.raw,1)} GW`,footer:it=>{const p=it[0]?.raw,i=it[1]?.raw||0;return p?'Tapped: '+fmt(i/p*100,1)+'%':''}}),scales:LOGX(v=>fmt(v)+' GW')}});
+
+  // untapped by technology
+  const pt=TECH.map(t=>({t,p:sum(potScope.filter(x=>POTMAP[x.technology]===t),x=>x.potential_mw)/1000,i:sum(view.filter(x=>x.technology_group===t),x=>x.capacity_mw)/1000})).filter(x=>x.p>0);
+  potNote.textContent='GW · '+(fState.value||(fReg.value?REGN[fReg.value]+' region':'All India'))+' · log scale';
+  draw('cPotTech',{type:'bar',data:{labels:pt.map(x=>x.t),datasets:[{label:'Potential',data:pt.map(x=>x.p),backgroundColor:'#338ced',borderRadius:4,borderSkipped:'start',maxBarThickness:24},{label:'Installed projects',data:pt.map(x=>x.i),backgroundColor:'#d28e05',borderRadius:4,borderSkipped:'start',maxBarThickness:24}]},
+    options:{...opts({horizontal:true},{label:c=>`${c.dataset.label}: ${fmt(c.raw,1)} GW`,footer:it=>it.length>1&&it[0].raw?'Untapped: '+fmt(100-it[1].raw/it[0].raw*100,1)+'%':''}),
+      scales:LOGX(v=>fmt(v)+' GW')}});
+
+  // monthly series
+  const capRows=CAP.filter(inScope);
+  const months=[...new Set(capRows.map(c=>c.month))].sort();
+  const srcs=SRC.filter(s=>capRows.some(c=>c.source_type===s&&c.capacity_mw>0));
+  lgCap.innerHTML=srcs.map(s=>`<span data-s="${s}" class="${capOff.has(s)?'off':''}"><i style="background:${SCOL[s]}"></i>${SLAB[s]}</span>`).join('')+'<span class="note" style="cursor:default">· click to hide/show</span>';
+  lgCap.querySelectorAll('[data-s]').forEach(el=>el.onclick=()=>{const s=el.dataset.s;capOff.has(s)?capOff.delete(s):capOff.add(s);render()});
+  capNote.textContent='CEA state-wise series, MW as reported · '+(fState.value||(fReg.value?REGN[fReg.value]+' region':'All India'));
+  const agg={};capRows.forEach(c=>{agg[c.source_type+c.month]=(agg[c.source_type+c.month]||0)+c.capacity_mw});
+  draw('cCap',{type:'line',data:{labels:months.map(m=>new Date(m).toLocaleDateString('en-IN',{month:'short',year:'2-digit'})),datasets:srcs.filter(s=>!capOff.has(s)).map(s=>({label:SLAB[s],data:months.map(m=>agg[s+m]||0),borderColor:SCOL[s],backgroundColor:SCOL[s],borderWidth:2,pointRadius:0,pointHoverRadius:5,pointHoverBorderColor:SURF,pointHoverBorderWidth:2,tension:.3}))},
+    options:opts({},{label:c=>`${c.dataset.label}: ${fmt(c.raw)} MW`})});
+
+  table();
+}
+
+function renderStatic(){
+  const av=AVOID.slice().sort((a,b)=>a.financial_year.localeCompare(b.financial_year));
+  draw('cAvoid',{type:'bar',data:{labels:av.map(a=>a.financial_year),datasets:[{data:av.map(a=>a.co2_avoided_tons/1e6),backgroundColor:'#0aac23',borderRadius:4,borderSkipped:'bottom',maxBarThickness:46}]},
+    options:opts({vt:v=>fmt(v)+' Mt'},{label:c=>`${fmt(c.raw,1)} Mt CO₂ avoided · RE generation ${fmt(av[c.dataIndex].re_generation_mu)} MU`})});
+  if(av.length>1){const a=av[0],b=av[av.length-1];avoidTake.innerHTML=`<b>Trend:</b> CO₂ avoided rose from ${fmt(a.co2_avoided_tons/1e6)} Mt (FY ${a.financial_year}) to ${fmt(b.co2_avoided_tons/1e6)} Mt (FY ${b.financial_year}), a ${fmt((b.co2_avoided_tons/a.co2_avoided_tons-1)*100)}% increase. Method: RE generation × grid combined-margin emission factor.`}
+  const ef=EF.filter(e=>e.combined_margin_emission_factor!=null).sort((a,b)=>a.financial_year.localeCompare(b.financial_year));
+  const L=(k,c)=>({label:k.split('_')[0].replace(/^./,m=>m.toUpperCase())+' margin',data:ef.map(e=>e[k+'_margin_emission_factor']),borderColor:c,backgroundColor:c,borderWidth:2,pointRadius:3,pointHoverRadius:6,pointBorderColor:SURF,pointBorderWidth:2,tension:.25});
+  draw('cEF',{type:'line',data:{labels:ef.map(e=>e.financial_year),datasets:[L('combined','#338ced'),L('operating','#e76624'),L('build','#00a888')]},
+    options:opts({vt:v=>fmt(v,2)},{label:c=>`${c.dataset.label}: ${fmt(c.raw,3)} tCO₂/MWh`})});
+
+  const th=UNITS.filter(u=>u.co2_tons_total>0);
+  const fuel={};th.forEach(u=>{const f=u.fuel1||u.plant_type;fuel[f]=(fuel[f]||0)+u.co2_tons_total});
+  const FL={COAL:'Coal',LIGN:'Lignite',GAS:'Gas',DISL:'Diesel',OIL:'Oil',NAPT:'Naphtha'};
+  const fr=Object.entries(fuel).sort((a,b)=>b[1]-a[1]);
+  draw('cFuel',{type:'bar',data:{labels:fr.map(f=>FL[f[0]]||f[0]),datasets:[{data:fr.map(f=>f[1]/1e6),backgroundColor:'#e76624',borderRadius:4,borderSkipped:'start',maxBarThickness:26}]},
+    options:{...opts({horizontal:true,vt:v=>fmt(v)},{label:c=>`${fmt(c.raw,1)} Mt CO₂ · ${fmt(c.raw/sum(fr,f=>f[1]/1e6)*100,1)}% of thermal`}),scales:LOGX(v=>fmt(v)+' Mt')}});
+  const plants={};th.forEach(u=>{const k=u.plant_name+'|'+u.state;if(!plants[k])plants[k]={n:u.plant_name,s:u.state,f:u.fuel1,mw:0,co2:0,gen:0};const p=plants[k];p.mw+=u.capacity_mw||0;p.co2+=u.co2_tons_total;p.gen+=u.net_generation_mu||0});
+  const tp=Object.values(plants).sort((a,b)=>b.co2-a.co2).slice(0,10);
+  const tc=s=>s.toLowerCase().replace(/\b\w/g,m=>m.toUpperCase());
+  document.querySelector('#emit tbody').innerHTML=tp.map(p=>{const ei=p.gen?p.co2/(p.gen*1000):0;return `<tr><td><b>${esc(tc(p.n))}</b></td><td>${esc(tc(p.s))}</td><td>${esc(FL[p.f]||p.f)}</td><td class="num">${fmt(p.mw)}</td><td class="num">${fmt(p.co2/1e6,1)}</td>
+    <td><div style="display:flex;gap:8px;align-items:center"><div class="bar" style="flex:1"><b style="width:${Math.min(100,ei/1.3*100)}%;background:#e76624"></b></div><span class="muted" style="font-size:12px">${fmt(ei,2)}</span></div></td></tr>`}).join('');
+  document.querySelectorAll('#proj th[data-k]').forEach(t=>t.onclick=()=>{const k=t.dataset.k;sortD=sortK===k?-sortD:-1;sortK=k;table()});
+  resSeg.querySelectorAll('button').forEach(b=>b.onclick=()=>{resK=b.dataset.k;resSeg.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));drawRes()});
+}
+
+function table(){
+  const rows=view.slice().sort((a,b)=>{const x=a[sortK]??'',y=b[sortK]??'';return (x>y?1:x<y?-1:0)*sortD}).slice(0,400);
+  pcount.textContent=`Showing ${fmt(rows.length)} of ${fmt(view.length)} · click a header to sort · CSV downloads all`;
+  document.querySelector('#proj tbody').innerHTML=rows.length?rows.map(p=>`<tr><td><b>${esc(p.plant_name)}</b></td><td><span class="tag"><i style="background:${TCOL[p.technology_group]||'#727b88'}"></i>${esc(p.technology_group)}</span></td>
+    <td>${esc(p.state)}</td><td>${esc(p.location_district||'—')}</td><td class="num">${fmt(p.capacity_mw,1)}</td><td>${esc(p.commissioning_date_raw||'—')}</td><td>${p.state_tech_verified?'<span class="ok">✓ Yes</span>':'<span class="muted">No</span>'}</td></tr>`).join(''):'<tr><td colspan="7" class="empty">No projects match these filters.</td></tr>';
+}
+
+async function loadResource(){
+  const list=STATES.map(s=>s.name);resProg.textContent='Loading states… ';
+  for(let i=0;i<list.length;i+=6){
+    await Promise.all(list.slice(i,i+6).map(async n=>{try{const r=await fetch(API+'/resource/solar-wind/average?state='+encodeURIComponent(n));if(r.ok){const j=await r.json();if(j.days_averaged)RES[n]=j}}catch(e){}}));
+    drawRes();resProg.textContent=Math.min(i+6,list.length)<list.length?`Loading states ${Object.keys(RES).length}/${list.length}… `:'';
+  }
+}
+function drawRes(){
+  const k=resK==='ghi'?'avg_ghi_kwh_m2_day':'avg_wind_speed_10m_ms',col=resK==='ghi'?'#d28e05':'#338ced',u=resK==='ghi'?' kWh/m²/day':' m/s';
+  const r=Object.entries(RES).map(([s,v])=>({s,v:v[k],t:v.avg_temperature_c})).sort((a,b)=>b.v-a.v);
+  draw('cRes',{type:'bar',data:{labels:r.map(x=>x.s.replace(' and ',' & ')),datasets:[{data:r.map(x=>x.v),backgroundColor:r.map(x=>x.s===fState.value?'#eef1f5':col),borderRadius:4,borderSkipped:'bottom',maxBarThickness:22}]},
+    options:{...opts({vt:v=>fmt(v,1)},{label:c=>`${fmt(c.raw,2)}${u} · avg temp ${fmt(r[c.dataIndex].t,1)}°C`}),scales:{x:{grid:{display:false},ticks:{maxRotation:60,minRotation:45,autoSkip:false,font:{size:11}}},y:{grid:{color:GRID},border:{display:false},min:resK==='ghi'?3:0}}}});
+}
+
+csv.onclick=()=>{
+  const cols=['plant_name','developer','technology','technology_group','state','location_district','capacity_mw','commissioning_date_raw','state_tech_verified','source_url'];
+  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([[cols.join(','),...view.map(x=>cols.map(c=>q(x[c])).join(','))].join('\n')],{type:'text/csv'}));a.download='india-re-projects.csv';a.click();
+};
+init();
+</script>
+</body>
+</html>

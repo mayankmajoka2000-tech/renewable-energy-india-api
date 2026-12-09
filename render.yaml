@@ -24,3 +24,10 @@ services:
       - key: PYTHON_VERSION
         value: 3.12.7
     healthCheckPath: /stats/summary
+
+  # Interactive dashboard (static site) that reads the API above.
+  - type: web
+    name: renewable-energy-india-dashboard
+    runtime: static
+    buildCommand: echo "static dashboard, no build"
+    staticPublishPath: ./dashboard
