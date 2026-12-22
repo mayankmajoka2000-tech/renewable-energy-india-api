@@ -1,3 +1,4 @@
+# ruff: noqa: E501  (inline HTML/CSS templates)
 """
 Browser-facing pages for the API: a landing page at "/" and a dark-themed Swagger UI at /docs.
 
