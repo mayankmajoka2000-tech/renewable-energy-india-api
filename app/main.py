@@ -11,7 +11,7 @@ from app.routers import states, emissions, capacity, resource, stats, projects, 
 from app.ui import TimingCacheMiddleware, landing_page, mount_docs, wants_html
 
 VERSION = "2.0.0"
-DASHBOARD_URL = "https://renewable-energy-india-dashboard.onrender.com"
+DASHBOARD_URL = "https://mayankmajoka2000-tech.github.io/renewable-energy-india-api/"
 GITHUB_URL = "https://github.com/mayankmajoka2000-tech/renewable-energy-india-api"
 
 app = FastAPI(

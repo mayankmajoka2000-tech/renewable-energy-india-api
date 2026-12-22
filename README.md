@@ -282,4 +282,4 @@ published work — this API is a convenience layer, not a primary source.
 - Plant-level emission totals use the CEA plant row (unit 0) and never add it to its own units, so nothing is double counted.
 - Rate limiting now keys on the real client IP behind Render's proxy (X-Forwarded-For), 300 requests/min.
 - Gzip compression, `X-Response-Time` header and short public caching.
-- Live dashboard: https://renewable-energy-india-dashboard.onrender.com (source in `dashboard/`).
+- Live dashboard: https://mayankmajoka2000-tech.github.io/renewable-energy-india-api/ (source in `dashboard/`).
